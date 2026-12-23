@@ -40,3 +40,11 @@ def test_the_wizard_says_so_and_drops_an_earlier_setting(tmp_path, monkeypatch, 
     assert 'og does not encrypt what it stores' in capsys.readouterr().out
     saved = ConfigManager(str(tmp_path / 'config.json')).config
     assert (saved.encryption_enabled, saved.encryption_password) == (False, '')
+
+
+def test_a_config_that_asks_for_encryption_gets_a_notice(tmp_path):
+    manager = ConfigManager(str(tmp_path / 'config.json'))
+    assert manager.encryption_notice() == ''
+    manager.set('encryption_enabled', True)
+    notice = ConfigManager(str(tmp_path / 'config.json')).encryption_notice()
+    assert 'og does not encrypt' in notice and 'og setup' in notice

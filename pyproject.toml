@@ -59,9 +59,6 @@ web = [
     "flask>=3.0.0",
     "plotly>=5.0.0",
 ]
-privacy = [
-    # Nothing to install: kept so that `own-ghost[privacy]` still resolves
-]
 integrations = [
     # Email and Calendar
     "google-api-python-client>=2.0.0",

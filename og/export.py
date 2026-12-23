@@ -6,7 +6,9 @@ and integrations with popular productivity tools.
 
 import csv
 import json
+import os
 import re
+import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -34,6 +36,23 @@ def _with_section(note: str, section: str) -> str:
     if note and not note.endswith('\n'):
         note += newline
     return f'{note}{newline}{section}{newline}'
+
+
+def _update_note(path: Path, section: str, *, heading: str) -> None:
+    """Put ``section`` in the note at ``path``, or make the note with ``heading``."""
+    path = path.resolve()  # a note may be a link: replace what it points to
+    exists = path.exists()
+    try:
+        # bytes, so that the line endings of the note are left alone
+        note = path.read_bytes().decode('utf-8') if exists else heading
+    except UnicodeDecodeError as e:
+        raise ValueError(f'Not UTF-8 text, so not written: {path}') from e
+    # a new file takes the note's place in one step, so a failed write leaves the note
+    new = path.with_name(f'.{path.name}.og')
+    new.write_bytes(_with_section(note, section).encode('utf-8'))
+    if exists:
+        shutil.copymode(path, new)
+    os.replace(new, path)
 
 
 class Exporter:
@@ -252,7 +271,10 @@ class Exporter:
         if not vault.exists():
             raise ValueError(f"Vault path does not exist: {vault_path}")
 
-        observations = self._get_observations(days)
+        observations = self._get_observations(days and days + 1)
+        if days:  # whole days: a section is replaced by the full log of its day
+            first = (datetime.now() - timedelta(days=days)).date()
+            observations = [o for o in observations if o.timestamp.date() >= first]
 
         # Group by day
         by_day = {}
@@ -271,14 +293,18 @@ class Exporter:
 
             entries = [
                 # on one line, so that no text of an entry can read as a marker line
-                f"- {obs.timestamp.strftime('%H:%M')} **{obs.event_type}** - "
-                + ' '.join(self._format_obs_data(obs).split())
+                ' '.join(
+                    f"- {obs.timestamp.strftime('%H:%M')} **{obs.event_type}** - "
+                    f"{self._format_obs_data(obs)}".split()
+                )
                 for obs in sorted(day_obs, key=lambda x: x.timestamp)
             ]
             section = '\n'.join(
                 [
                     _SECTION_START,
                     '## Activity Log',
+                    '',
+                    '*Written by og at each export: keep your own text out of this section.*',
                     '',
                     *entries,
                     '',
@@ -287,13 +313,7 @@ class Exporter:
                     _SECTION_END,
                 ]
             )
-            # bytes, so that the line endings of the note are left alone
-            note = (
-                note_path.read_bytes().decode('utf-8')
-                if note_path.exists()
-                else f'# {day}\n'
-            )
-            note_path.write_bytes(_with_section(note, section).encode('utf-8'))
+            _update_note(note_path, section, heading=f'# {day}\n')
 
         return len(by_day)
 

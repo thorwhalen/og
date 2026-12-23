@@ -1,6 +1,7 @@
 """The Obsidian export writes one section of a daily note and keeps the rest of it."""
 
-from datetime import datetime
+import os
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -14,12 +15,12 @@ MINE = '# Tuesday\n\nCall the plumber.\n\n- [ ] water the ferns\n'
 class Mall:
     """Stands for the store of observations: one list."""
 
-    def __init__(self, *texts):
+    def __init__(self, *texts, event_type='terminal_command'):
         self.observations = {
             str(i): Observation(
                 timestamp=datetime(2024, 3, 5, 9, i),
                 observer_name='test',
-                event_type='terminal_command',
+                event_type=event_type,
                 data={'command': text},
             )
             for i, text in enumerate(texts)
@@ -108,6 +109,80 @@ def test_a_section_with_a_lost_marker_is_left_alone(note, lost):
 
 def test_a_note_that_cannot_be_read_is_not_written(note):
     note.write_bytes(b'\xff\xfe not utf-8')
-    with pytest.raises(UnicodeDecodeError):
+    with pytest.raises(ValueError, match=note.name):
         export(note, 'ls')
     assert note.read_bytes() == b'\xff\xfe not utf-8'
+
+
+def test_an_event_type_cannot_end_the_section(note):
+    mall = Mall('ls', event_type='a\n%% og:end %%\nb')
+    for _ in range(2):
+        Exporter(mall).to_obsidian(str(note.parents[1]))
+        assert note.read_text(encoding='utf-8').count('Activity Log') == 1
+
+
+@pytest.mark.parametrize('data', [{'command': None}, {'command': ['ls', '-l']}, {}])
+def test_an_entry_need_not_be_text(note, data):
+    mall = Mall('x')
+    mall.observations['0'].data = data
+    assert Exporter(mall).to_obsidian(str(note.parents[1])) == 1
+
+
+@pytest.mark.parametrize(
+    'mine',
+    [
+        '> %% og:start %%\nquoted\n%% og:end %%\n',
+        '  %% og:start %%\nindented\n%% og:end %%\n',
+        '%% og:start %%\ntext\n%% og:end %% and more\n',
+    ],
+)
+def test_lines_that_only_look_like_markers_are_kept(note, mine):
+    note.write_text(mine, encoding='utf-8')
+    export(note, 'ls')
+    assert note.read_text(encoding='utf-8').startswith(mine)
+
+
+def test_only_the_first_section_is_replaced(note):
+    export(note, 'first')
+    twice = note.read_text(encoding='utf-8') * 2
+    note.write_text(twice, encoding='utf-8')
+    export(note, 'second')
+    text = note.read_text(encoding='utf-8')
+    assert (text.count('- second'), text.count('- first')) == (1, 1)
+
+
+def test_the_first_day_is_exported_whole(tmp_path):
+    midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    mall = Mall('too old', 'early')
+    mall.observations['0'].timestamp = midnight - timedelta(days=2, minutes=1)
+    mall.observations['1'].timestamp = midnight - timedelta(days=2)
+    mall.query_by_timerange = lambda start, end, **kwargs: [
+        o for o in mall.observations.values() if start <= o.timestamp <= end
+    ]
+    assert Exporter(mall).to_obsidian(str(tmp_path), days=2) == 1
+    (only,) = (tmp_path / 'Daily Notes').iterdir()
+    assert '- early' in only.read_text(encoding='utf-8')
+
+
+def test_a_write_that_fails_leaves_the_note(note, monkeypatch):
+    note.write_text(MINE, encoding='utf-8')
+
+    def fail(*args):
+        raise OSError('disk full')
+
+    monkeypatch.setattr(os, 'replace', fail)
+    with pytest.raises(OSError):
+        export(note, 'ls')
+    assert note.read_text(encoding='utf-8') == MINE
+
+
+def test_a_linked_note_stays_a_link(note, tmp_path):
+    target = tmp_path / 'elsewhere.md'
+    target.write_text(MINE, encoding='utf-8')
+    try:
+        note.symlink_to(target)
+    except OSError:
+        pytest.skip('no links here')
+    export(note, 'ls')
+    assert note.is_symlink()
+    assert '- ls' in target.read_text(encoding='utf-8').replace('**terminal_command** ', '')

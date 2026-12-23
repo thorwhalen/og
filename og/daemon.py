@@ -12,6 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from og.config import ConfigManager
 from og.query import OG
 
 
@@ -178,6 +179,8 @@ Examples:
 
     # Handle commands
     if args.command == 'start':
+        if notice := ConfigManager().encryption_notice():
+            print(notice)
         daemon = OGDaemon(storage_dir=args.storage)
         daemon.start()
 

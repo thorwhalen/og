@@ -36,6 +36,8 @@ class SetupWizard:
         """Run the interactive setup wizard."""
         self.clear_screen()
         self.print_header()
+        if notice := self.config_manager.encryption_notice():
+            print(f"{Colors.YELLOW}{notice}{Colors.END}")
 
         while True:
             self.show_main_menu()
@@ -244,7 +246,7 @@ class SetupWizard:
                 '3': ('Context Management', 'enable_contexts', 'Project/context tracking'),
                 '4': ('Advanced Insights', 'enable_insights', 'Productivity analytics'),
                 '5': ('Web Dashboard', 'enable_web_dashboard', 'Real-time web UI'),
-                '6': ('Privacy Controls', 'enable_privacy', 'Redaction and retention'),
+                '6': ('Privacy Controls', 'enable_privacy', 'Redaction and exclude patterns'),
                 '7': ('Automated Standup', 'enable_standup', 'Daily standup generation'),
                 '8': ('Context Switching Analysis', 'enable_switching_analysis', 'Measure interruption cost'),
                 '9': ('Meeting Intelligence', 'enable_meeting_intelligence', 'Analyze meeting efficiency'),
@@ -364,7 +366,7 @@ class SetupWizard:
             if choice == '0':
                 break
             elif choice == '1':
-                # an earlier version could turn it on: off, and the password goes
+                # a config file may have it on: turn it off and drop the password
                 if self.config.encryption_enabled or self.config.encryption_password:
                     self.config.encryption_enabled = False
                     self.config.encryption_password = ""
