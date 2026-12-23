@@ -174,6 +174,26 @@ def test_a_write_that_fails_leaves_the_note(note, monkeypatch):
     with pytest.raises(OSError):
         export(note, 'ls')
     assert note.read_text(encoding='utf-8') == MINE
+    assert list(note.parent.iterdir()) == [note]
+
+
+def test_a_read_only_note_is_not_written(note):
+    note.write_text(MINE, encoding='utf-8')
+    note.chmod(0o444)
+    if os.access(note, os.W_OK):
+        pytest.skip('this user can write anything')
+    with pytest.raises(PermissionError, match=note.name):
+        export(note, 'ls')
+    assert note.read_text(encoding='utf-8') == MINE
+    note.chmod(0o644)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='permissions of POSIX systems')
+def test_the_permissions_of_a_note_are_kept(note):
+    note.write_text(MINE, encoding='utf-8')
+    note.chmod(0o640)
+    export(note, 'ls')
+    assert note.stat().st_mode & 0o777 == 0o640
 
 
 def test_a_linked_note_stays_a_link(note, tmp_path):

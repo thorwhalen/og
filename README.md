@@ -97,7 +97,7 @@ The interactive wizard will guide you through:
 - **API keys** - OpenAI, GitHub, Slack, etc.
 - **Observer configuration** - Enable/disable activity tracking
 - **Feature toggles** - Turn features on/off
-- **Privacy settings** - Retention period
+- **Privacy settings** - Retention period (kept in the config; nothing is deleted)
 - **Dependency installation** - Automatically install required packages
 
 You can run `og setup` anytime to:
@@ -492,10 +492,10 @@ recent = privacy.apply_retention_policy(observations)
 
 # Generate privacy report
 report = privacy.generate_privacy_report(observations)
-print(f"PII detected: {report['pii_detected']}")
+print(f"PII detected: {report['potential_pii']}")
 
-# Export GDPR-compliant data
-privacy.export_gdpr_data(user_id='user@example.com')
+# Export all of them to a file
+privacy.export_gdpr_data(observations, 'my_data.json')
 ```
 
 The daemon does not call these for you: they work on the text and the observations you pass.
@@ -504,7 +504,7 @@ Privacy features include:
 - **Sensitive Data Redaction**: `redact_sensitive_data` replaces emails, SSNs, passwords and API keys it recognises
 - **Exclude Patterns**: `should_exclude` tells whether an observation matches a URL, app or pattern
 - **Retention Policies**: `apply_retention_policy` filters out older observations; it deletes nothing
-- **Anonymization**: Hash personally identifiable information
+- **Anonymization**: `anonymize_observation` redacts the text of an observation and hashes its `user` and `email`
 - **GDPR Compliance**: Export user data in machine-readable format
 
 ## Productivity & Workflow Features
@@ -771,7 +771,7 @@ The wizard provides a menu-driven interface for:
 - **Manage Observers** - Enable/disable activity tracking
 - **Manage Features** - Toggle advanced features
 - **Manage Credentials** - Set API keys and tokens
-- **Manage Privacy** - Set the retention period
+- **Manage Privacy** - Set the retention period (kept in the config; nothing is deleted)
 - **Install Dependencies** - Automatically install required packages
 - **View Configuration** - See all current settings
 - **Export Configuration** - Export as environment variables
@@ -904,7 +904,7 @@ OG follows a modular architecture inspired by patterns from `ef`, `dol`, `i2`, a
 - **Sensitive Data Redaction**: `redact_sensitive_data` replaces emails, SSNs, passwords and API keys it recognises
 - **Exclude Patterns**: `should_exclude` tells whether an observation matches a URL, app or pattern
 - **Retention Policies**: `apply_retention_policy` filters out older observations; it deletes nothing
-- **Anonymization**: Hash personally identifiable information
+- **Anonymization**: `anonymize_observation` redacts the text of an observation and hashes its `user` and `email`
 - **GDPR Compliance**: Export user data in machine-readable format
 - **Configurable**: Disable any observer you don't want
 - **Transparent**: All code is open source and auditable

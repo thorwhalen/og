@@ -179,7 +179,11 @@ Examples:
 
     # Handle commands
     if args.command == 'start':
-        if notice := ConfigManager().encryption_notice():
+        try:
+            notice = ConfigManager().encryption_notice()
+        except OSError:  # no config to read is no reason not to start
+            notice = ''
+        if notice:
             print(notice)
         daemon = OGDaemon(storage_dir=args.storage)
         daemon.start()

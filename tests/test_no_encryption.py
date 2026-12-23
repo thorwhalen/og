@@ -2,6 +2,7 @@
 
 import pytest
 
+from og import daemon
 from og.config import ConfigManager
 from og.privacy import PrivacyControls, apply_privacy_config, create_privacy_config
 from og.setup import SetupWizard
@@ -48,3 +49,30 @@ def test_a_config_that_asks_for_encryption_gets_a_notice(tmp_path):
     manager.set('encryption_enabled', True)
     notice = ConfigManager(str(tmp_path / 'config.json')).encryption_notice()
     assert 'og does not encrypt' in notice and 'og setup' in notice
+
+
+@pytest.mark.parametrize('home', ['readable', 'broken'])
+def test_the_daemon_gives_the_notice_and_starts(tmp_path, monkeypatch, capsys, home):
+    started = []
+
+    class Daemon:
+        def __init__(self, **kwargs):
+            pass
+
+        def start(self):
+            started.append(True)
+
+    def manager():
+        if home == 'broken':
+            raise PermissionError('no config here')
+        manager = ConfigManager(str(tmp_path / 'config.json'))
+        manager.config.encryption_enabled = True
+        return manager
+
+    monkeypatch.setattr(daemon, 'OG', lambda **kwargs: None)
+    monkeypatch.setattr(daemon, 'OGDaemon', Daemon)
+    monkeypatch.setattr(daemon, 'ConfigManager', manager)
+    monkeypatch.setattr('sys.argv', ['og', 'start'])
+    daemon.cli()
+    assert started == [True]
+    assert ('og does not encrypt' in capsys.readouterr().out) == (home == 'readable')

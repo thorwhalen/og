@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -41,18 +42,26 @@ def _with_section(note: str, section: str) -> str:
 def _update_note(path: Path, section: str, *, heading: str) -> None:
     """Put ``section`` in the note at ``path``, or make the note with ``heading``."""
     path = path.resolve()  # a note may be a link: replace what it points to
-    exists = path.exists()
+    if not path.exists():
+        path.write_bytes(_with_section(heading, section).encode('utf-8'))
+        return
+    if not os.access(path, os.W_OK):
+        raise PermissionError(f'Read-only, so not written: {path}')
     try:
         # bytes, so that the line endings of the note are left alone
-        note = path.read_bytes().decode('utf-8') if exists else heading
+        note = path.read_bytes().decode('utf-8')
     except UnicodeDecodeError as e:
         raise ValueError(f'Not UTF-8 text, so not written: {path}') from e
     # a new file takes the note's place in one step, so a failed write leaves the note
-    new = path.with_name(f'.{path.name}.og')
-    new.write_bytes(_with_section(note, section).encode('utf-8'))
-    if exists:
+    handle, new = tempfile.mkstemp(dir=path.parent, prefix='.og-')
+    try:
+        with open(handle, 'wb') as f:
+            f.write(_with_section(note, section).encode('utf-8'))
         shutil.copymode(path, new)
-    os.replace(new, path)
+        os.replace(new, path)
+    except BaseException:
+        os.unlink(new)
+        raise
 
 
 class Exporter:
