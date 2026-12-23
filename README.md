@@ -24,7 +24,7 @@ On top of this observation layer, OG adds an intelligent agent capable of interp
 - 📈 **Advanced Insights**: Productivity analytics, deep work sessions, optimization suggestions
 - 🌐 **Web Dashboard**: Real-time visualization and exploration of your activity
 - 📤 **Export Integrations**: Export to Notion, Obsidian, Roam Research, Markdown, JSON, CSV
-- 🔒 **Privacy Controls**: Encryption, sensitive data redaction, GDPR compliance, retention policies
+- 🔒 **Privacy Controls**: Functions to redact, exclude, filter by age and export observations
 - 📧 **Extended Observers**: Email, Calendar, Slack, Music, IDE tracking
 
 ### Productivity & Workflow Features
@@ -56,7 +56,6 @@ pip install own-ghost[all]
 # Specific feature sets
 pip install own-ghost[observers]     # GitHub, keyboard, filesystem and process observers
 pip install own-ghost[web]           # Web dashboard
-pip install own-ghost[privacy]       # Encryption and privacy features
 pip install own-ghost[integrations]  # Email, Slack, Calendar, Music, Export integrations
 
 # Development
@@ -98,7 +97,7 @@ The interactive wizard will guide you through:
 - **API keys** - OpenAI, GitHub, Slack, etc.
 - **Observer configuration** - Enable/disable activity tracking
 - **Feature toggles** - Turn features on/off
-- **Privacy settings** - Encryption and retention policies
+- **Privacy settings** - Retention period (kept in the config; nothing is deleted)
 - **Dependency installation** - Automatically install required packages
 
 You can run `og setup` anytime to:
@@ -459,7 +458,7 @@ exporter.to_notion(
     days=7
 )
 
-# Export to Obsidian daily notes
+# Export to Obsidian daily notes: og writes one section, the rest of a note is kept
 exporter.to_obsidian(
     vault_path='/path/to/obsidian/vault',
     days=7
@@ -478,9 +477,6 @@ from og.privacy import PrivacyControls
 
 privacy = PrivacyControls()
 
-# Enable encryption for stored observations
-privacy.enable_encryption(password='your-secure-password')
-
 # Redact sensitive data automatically
 text = "Email me at user@example.com"
 redacted = privacy.redact_sensitive_data(text)
@@ -490,23 +486,25 @@ redacted = privacy.redact_sensitive_data(text)
 privacy.add_exclude_pattern(r'bank\.com', 'url')
 privacy.add_exclude_pattern(r'1Password', 'app')
 
-# Set retention policy (auto-delete old data)
+# Keep only the observations of the last 90 days in a list (stored data is not deleted)
 privacy.set_retention_policy(days=90)
+recent = privacy.apply_retention_policy(observations)
 
 # Generate privacy report
 report = privacy.generate_privacy_report(observations)
-print(f"PII detected: {report['pii_detected']}")
+print(f"PII detected: {report['potential_pii']}")
 
-# Export GDPR-compliant data
-privacy.export_gdpr_data(user_id='user@example.com')
+# Export all of them to a file
+privacy.export_gdpr_data(observations, 'my_data.json')
 ```
 
+The daemon does not call these for you: they work on the text and the observations you pass.
+
 Privacy features include:
-- **Encryption**: Fernet encryption for observation data
-- **Sensitive Data Redaction**: Automatic removal of emails, SSNs, passwords, API keys
-- **Exclude Patterns**: Skip tracking for specific URLs/apps
-- **Retention Policies**: Auto-delete observations after specified period
-- **Anonymization**: Hash personally identifiable information
+- **Sensitive Data Redaction**: `redact_sensitive_data` replaces emails, SSNs, passwords and API keys it recognises
+- **Exclude Patterns**: `should_exclude` tells whether an observation matches a URL, app or pattern
+- **Retention Policies**: `apply_retention_policy` filters out older observations; it deletes nothing
+- **Anonymization**: `anonymize_observation` redacts the text of an observation and hashes its `user` and `email`
 - **GDPR Compliance**: Export user data in machine-readable format
 
 ## Productivity & Workflow Features
@@ -773,7 +771,7 @@ The wizard provides a menu-driven interface for:
 - **Manage Observers** - Enable/disable activity tracking
 - **Manage Features** - Toggle advanced features
 - **Manage Credentials** - Set API keys and tokens
-- **Manage Privacy** - Configure encryption and retention
+- **Manage Privacy** - Set the retention period (kept in the config; nothing is deleted)
 - **Install Dependencies** - Automatically install required packages
 - **View Configuration** - See all current settings
 - **Export Configuration** - Export as environment variables
@@ -863,7 +861,7 @@ OG follows a modular architecture inspired by patterns from `ef`, `dol`, `i2`, a
 │  Storage & Indexing Layer                                  │
 │  - ObservationMall (dol-based store of stores)             │
 │  - SemanticMemory (ChromaDB vector database)               │
-│  - Privacy Controls (encryption, redaction)                │
+│  - Privacy Controls (redaction, exclusion)                 │
 └──────────────┬─────────────────────────────────────────────┘
                │ Query/Analysis
                ↓
@@ -896,17 +894,17 @@ OG follows a modular architecture inspired by patterns from `ef`, `dol`, `i2`, a
 7. **Context Manager**: Tracks and organizes work by project/context
 8. **Insight Engine**: Advanced analytics and optimization suggestions
 9. **AI Agent**: Interprets observations and generates insights
-10. **Privacy Controls**: Encryption, redaction, and data protection
+10. **Privacy Controls**: Functions to redact, exclude and filter observations
 
 ## Privacy & Security
 
 - **Local-First**: All data is stored locally on your machine
 - **Privacy-Focused**: Keyboard observer doesn't log actual text, only metadata
-- **Encryption**: Optional Fernet encryption for all stored observations
-- **Sensitive Data Redaction**: Automatic removal of emails, SSNs, passwords, API keys
-- **Exclude Patterns**: Skip tracking for specific URLs, apps, or patterns
-- **Retention Policies**: Auto-delete observations after a specified period
-- **Anonymization**: Hash personally identifiable information
+- **No encryption**: Observations are stored as plain files; keep the storage folder on an encrypted disk or volume
+- **Sensitive Data Redaction**: `redact_sensitive_data` replaces emails, SSNs, passwords and API keys it recognises
+- **Exclude Patterns**: `should_exclude` tells whether an observation matches a URL, app or pattern
+- **Retention Policies**: `apply_retention_policy` filters out older observations; it deletes nothing
+- **Anonymization**: `anonymize_observation` redacts the text of an observation and hashes its `user` and `email`
 - **GDPR Compliance**: Export user data in machine-readable format
 - **Configurable**: Disable any observer you don't want
 - **Transparent**: All code is open source and auditable
@@ -935,7 +933,6 @@ OG uses several powerful packages:
 
 - **flask**: Web dashboard
 - **plotly**: Visualization
-- **cryptography**: Encryption and privacy
 - **google-api-python-client**: Gmail and Calendar integration
 - **slack-sdk**: Slack integration
 - **spotipy**: Spotify integration

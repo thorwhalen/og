@@ -6,12 +6,62 @@ and integrations with popular productivity tools.
 
 import csv
 import json
+import os
+import re
+import shutil
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
 from og.base import Observation
 from og.storage import ObservationMall
+
+# The lines around og's part of a daily note (an Obsidian comment: hidden when reading).
+_SECTION_START, _SECTION_END = '%% og:start %%', '%% og:end %%'
+_SECTION = re.compile(
+    rf'^{_SECTION_START}\r?\n(?:(?!{_SECTION_START}).*\n)*?{_SECTION_END}(?=\r?$)',
+    re.MULTILINE,
+)
+
+
+def _with_section(note: str, section: str) -> str:
+    """``note`` with og's section replaced by ``section``, or added at the end.
+
+    Everything outside of the section's two marker lines is kept as it is.
+    """
+    newline = '\r\n' if '\r\n' in note else '\n'
+    section = section.replace('\n', newline)
+    if _SECTION.search(note):
+        return _SECTION.sub(lambda _: section, note, count=1)
+    if note and not note.endswith('\n'):
+        note += newline
+    return f'{note}{newline}{section}{newline}'
+
+
+def _update_note(path: Path, section: str, *, heading: str) -> None:
+    """Put ``section`` in the note at ``path``, or make the note with ``heading``."""
+    path = path.resolve()  # a note may be a link: replace what it points to
+    if not path.exists():
+        path.write_bytes(_with_section(heading, section).encode('utf-8'))
+        return
+    if not os.access(path, os.W_OK):
+        raise PermissionError(f'Read-only, so not written: {path}')
+    try:
+        # bytes, so that the line endings of the note are left alone
+        note = path.read_bytes().decode('utf-8')
+    except UnicodeDecodeError as e:
+        raise ValueError(f'Not UTF-8 text, so not written: {path}') from e
+    # a new file takes the note's place in one step, so a failed write leaves the note
+    handle, new = tempfile.mkstemp(dir=path.parent, prefix='.og-')
+    try:
+        with open(handle, 'wb') as f:
+            f.write(_with_section(note, section).encode('utf-8'))
+        shutil.copymode(path, new)
+        os.replace(new, path)
+    except BaseException:
+        os.unlink(new)
+        raise
 
 
 class Exporter:
@@ -214,19 +264,26 @@ class Exporter:
     ) -> int:
         """Export observations to Obsidian daily notes.
 
+        Each day's activity goes in a section of ``Daily Notes/<day>.md``, between two
+        marker lines. A note that exists keeps everything else, and a later export
+        replaces the section.
+
         Args:
             vault_path: Path to Obsidian vault
             days: Optional number of days to export
             template: Template to use ('daily', 'weekly')
 
         Returns:
-            Number of notes created
+            Number of notes written
         """
         vault = Path(vault_path)
         if not vault.exists():
             raise ValueError(f"Vault path does not exist: {vault_path}")
 
-        observations = self._get_observations(days)
+        observations = self._get_observations(days and days + 1)
+        if days:  # whole days: a section is replaced by the full log of its day
+            first = (datetime.now() - timedelta(days=days)).date()
+            observations = [o for o in observations if o.timestamp.date() >= first]
 
         # Group by day
         by_day = {}
@@ -243,18 +300,29 @@ class Exporter:
         for day, day_obs in by_day.items():
             note_path = daily_notes_dir / f"{day}.md"
 
-            with open(note_path, 'w') as f:
-                f.write(f"# {day}\n\n")
-                f.write(f"## Activity Log\n\n")
-
-                for obs in sorted(day_obs, key=lambda x: x.timestamp):
-                    f.write(
-                        f"- {obs.timestamp.strftime('%H:%M')} "
-                        f"**{obs.event_type}** - {self._format_obs_data(obs)}\n"
-                    )
-
-                f.write(f"\n---\n")
-                f.write(f"Total observations: {len(day_obs)}\n")
+            entries = [
+                # on one line, so that no text of an entry can read as a marker line
+                ' '.join(
+                    f"- {obs.timestamp.strftime('%H:%M')} **{obs.event_type}** - "
+                    f"{self._format_obs_data(obs)}".split()
+                )
+                for obs in sorted(day_obs, key=lambda x: x.timestamp)
+            ]
+            section = '\n'.join(
+                [
+                    _SECTION_START,
+                    '## Activity Log',
+                    '',
+                    '*Written by og at each export: keep your own text out of this section.*',
+                    '',
+                    *entries,
+                    '',
+                    '---',
+                    f'Total observations: {len(day_obs)}',
+                    _SECTION_END,
+                ]
+            )
+            _update_note(note_path, section, heading=f'# {day}\n')
 
         return len(by_day)
 

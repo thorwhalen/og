@@ -10,6 +10,8 @@ from typing import Dict, Any, Optional
 from dataclasses import dataclass, asdict
 import platform
 
+from og.privacy import NO_ENCRYPTION
+
 
 @dataclass
 class OGConfig:
@@ -68,8 +70,8 @@ class OGConfig:
     enable_predictive_scheduling: bool = False
 
     # Privacy settings
-    encryption_enabled: bool = False
-    encryption_password: str = ""
+    encryption_enabled: bool = False  # og does not encrypt: see og.privacy.NO_ENCRYPTION
+    encryption_password: str = ""  # not used
     retention_days: int = 365
 
     # Web dashboard settings
@@ -121,6 +123,12 @@ class ConfigManager:
         config = OGConfig()
         config.storage_dir = str(Path.home() / '.og' / 'observations')
         return config
+
+    def encryption_notice(self) -> str:
+        """What to tell a user whose config asks for encryption, else an empty string."""
+        if not self.config.encryption_enabled:
+            return ''
+        return f'{NO_ENCRYPTION} `og setup` > Privacy > Encryption turns it off.'
 
     def save(self):
         """Save configuration to file."""
