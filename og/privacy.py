@@ -1,24 +1,30 @@
 """Privacy and security enhancements for OG.
 
-This module provides enhanced privacy controls, data encryption,
-and sensitive data protection.
+This module provides redaction, anonymization, exclude patterns and retention.
+It does not encrypt: og stores observations as plain files, and what asks for
+encryption raises an error that says so.
 """
 
 import hashlib
-import os
 import re
 from datetime import datetime, timedelta
-from pathlib import Path
 from typing import Optional, Pattern
 
 from og.base import Observation
+
+
+#: What asking for encryption answers.
+NO_ENCRYPTION = (
+    "og does not encrypt what it stores: observations are plain files. "
+    "Keep the storage folder on an encrypted disk or volume "
+    "(FileVault, LUKS, BitLocker, VeraCrypt), and leave encryption_enabled off."
+)
 
 
 class PrivacyControls:
     """Enhanced privacy features for OG.
 
     Provides:
-    - Data encryption
     - Sensitive data redaction
     - Retention policies
     - Exclude patterns
@@ -31,8 +37,7 @@ class PrivacyControls:
         self.exclude_urls: list[Pattern] = []
         self.exclude_apps: list[str] = []
         self.retention_days: Optional[int] = None
-        self.encryption_enabled = False
-        self._encryption_key: Optional[bytes] = None
+        self.encryption_enabled = False  # always: see NO_ENCRYPTION
 
         # Common sensitive patterns
         self._sensitive_patterns = [
@@ -47,84 +52,16 @@ class PrivacyControls:
         ]
 
     def enable_encryption(self, password: Optional[str] = None) -> None:
-        """Enable encryption for stored observations.
-
-        Args:
-            password: Optional password for encryption (uses system keyring if None)
-        """
-        try:
-            from cryptography.fernet import Fernet
-            from cryptography.hazmat.primitives import hashes
-            from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2
-
-            if password:
-                # Derive key from password
-                kdf = PBKDF2(
-                    algorithm=hashes.SHA256(),
-                    length=32,
-                    salt=b'og_salt',  # In production, use random salt
-                    iterations=100000,
-                )
-                key = kdf.derive(password.encode())
-            else:
-                # Generate random key
-                key = Fernet.generate_key()
-
-                # Store in keyring
-                try:
-                    import keyring
-
-                    keyring.set_password('og', 'encryption_key', key.decode())
-                except Exception:
-                    # Save to file if keyring not available
-                    key_file = Path.home() / '.og' / 'encryption.key'
-                    key_file.parent.mkdir(exist_ok=True, parents=True)
-                    key_file.write_bytes(key)
-
-            self._encryption_key = key
-            self.encryption_enabled = True
-
-        except ImportError:
-            raise ImportError(
-                "cryptography required for encryption. "
-                "Install with: pip install cryptography"
-            )
+        """Not available: og stores observations as plain files."""
+        raise NotImplementedError(NO_ENCRYPTION)
 
     def encrypt_data(self, data: str) -> str:
-        """Encrypt data.
-
-        Args:
-            data: Data to encrypt
-
-        Returns:
-            Encrypted data (base64 encoded)
-        """
-        if not self.encryption_enabled or not self._encryption_key:
-            return data
-
-        from cryptography.fernet import Fernet
-
-        f = Fernet(self._encryption_key)
-        encrypted = f.encrypt(data.encode())
-        return encrypted.decode()
+        """Not available: og stores observations as plain files."""
+        raise NotImplementedError(NO_ENCRYPTION)
 
     def decrypt_data(self, encrypted_data: str) -> str:
-        """Decrypt data.
-
-        Args:
-            encrypted_data: Encrypted data to decrypt
-
-        Returns:
-            Decrypted data
-        """
-        if not self.encryption_enabled or not self._encryption_key:
-            return encrypted_data
-
-        from cryptography.fernet import Fernet
-
-        f = Fernet(self._encryption_key)
-        decrypted = f.decrypt(encrypted_data.encode())
-        return decrypted.decode()
+        """Not available: og stores observations as plain files."""
+        raise NotImplementedError(NO_ENCRYPTION)
 
     def redact_sensitive_data(self, text: str) -> str:
         """Automatically detect and redact sensitive data.
@@ -353,6 +290,9 @@ def apply_privacy_config(privacy_controls: PrivacyControls, config: dict) -> Non
     Args:
         privacy_controls: PrivacyControls instance
         config: Configuration dictionary
+
+    Raises:
+        NotImplementedError: if ``config`` asks for encryption
     """
     if config.get('encryption_enabled'):
         privacy_controls.enable_encryption()

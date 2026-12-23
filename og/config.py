@@ -68,8 +68,8 @@ class OGConfig:
     enable_predictive_scheduling: bool = False
 
     # Privacy settings
-    encryption_enabled: bool = False
-    encryption_password: str = ""
+    encryption_enabled: bool = False  # og does not encrypt: see og.privacy.NO_ENCRYPTION
+    encryption_password: str = ""  # not used
     retention_days: int = 365
 
     # Web dashboard settings

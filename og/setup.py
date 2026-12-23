@@ -10,6 +10,7 @@ import platform
 from pathlib import Path
 from typing import Optional, List, Dict
 from og.config import ConfigManager, OGConfig
+from og.privacy import NO_ENCRYPTION
 
 
 class Colors:
@@ -243,7 +244,7 @@ class SetupWizard:
                 '3': ('Context Management', 'enable_contexts', 'Project/context tracking'),
                 '4': ('Advanced Insights', 'enable_insights', 'Productivity analytics'),
                 '5': ('Web Dashboard', 'enable_web_dashboard', 'Real-time web UI'),
-                '6': ('Privacy Controls', 'enable_privacy', 'Encryption and redaction'),
+                '6': ('Privacy Controls', 'enable_privacy', 'Redaction and retention'),
                 '7': ('Automated Standup', 'enable_standup', 'Daily standup generation'),
                 '8': ('Context Switching Analysis', 'enable_switching_analysis', 'Measure interruption cost'),
                 '9': ('Meeting Intelligence', 'enable_meeting_intelligence', 'Analyze meeting efficiency'),
@@ -350,9 +351,8 @@ class SetupWizard:
             self.clear_screen()
             print(f"{Colors.BOLD}{Colors.BLUE}Privacy Settings{Colors.END}\n")
 
-            encryption_status = self.get_status(self.config.encryption_enabled)
-            print(f"  1) {encryption_status} Encryption")
-            print(f"      Current: {'Enabled' if self.config.encryption_enabled else 'Disabled'}")
+            print(f"  1) {self.get_status(False)} Encryption")
+            print(f"      Not available")
 
             print(f"\n  2) Retention Period")
             print(f"      Current: {self.config.retention_days} days")
@@ -364,13 +364,12 @@ class SetupWizard:
             if choice == '0':
                 break
             elif choice == '1':
-                self.config.encryption_enabled = not self.config.encryption_enabled
-                if self.config.encryption_enabled and not self.config.encryption_password:
-                    password = self.get_input("Enter encryption password", password=True)
-                    self.config.encryption_password = password
-                self.config_manager.save()
-                status = "enabled" if self.config.encryption_enabled else "disabled"
-                print(f"{Colors.GREEN}✓ Encryption {status}{Colors.END}")
+                # an earlier version could turn it on: off, and the password goes
+                if self.config.encryption_enabled or self.config.encryption_password:
+                    self.config.encryption_enabled = False
+                    self.config.encryption_password = ""
+                    self.config_manager.save()
+                print(f"{Colors.YELLOW}{NO_ENCRYPTION}{Colors.END}")
                 self.wait_for_enter()
             elif choice == '2':
                 days = self.get_input("Enter retention period (days)", default=str(self.config.retention_days))
@@ -393,7 +392,6 @@ class SetupWizard:
                   ['PyGithub', 'pynput', 'watchdog', 'psutil']),
             '3': ('Semantic Search', ['chromadb', 'sentence-transformers']),
             '4': ('Web Dashboard', ['flask', 'plotly']),
-            '5': ('Privacy', ['cryptography']),
             '6': ('Integrations', [
                 'google-api-python-client',
                 'google-auth-httplib2',
@@ -486,7 +484,7 @@ class SetupWizard:
 
         # Privacy
         print(f"\n{Colors.BOLD}Privacy:{Colors.END}")
-        print(f"  Encryption: {'Enabled' if self.config.encryption_enabled else 'Disabled'}")
+        print("  Encryption: Not available")
         print(f"  Retention: {self.config.retention_days} days")
 
         print(f"\n{Colors.CYAN}Config file: {self.config_manager.config_path}{Colors.END}")

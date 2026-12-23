@@ -556,14 +556,14 @@ class OG:
         return 0
 
     def export_obsidian(self, vault_path: str, days: Optional[int] = None) -> int:
-        """Export to Obsidian daily notes.
+        """Export to a section of the vault's daily notes; the rest of a note is kept.
 
         Args:
             vault_path: Path to Obsidian vault
             days: Optional days to export
 
         Returns:
-            Number of notes created
+            Number of notes written
         """
         if self.exporter:
             return self.exporter.to_obsidian(vault_path, days=days)
@@ -572,11 +572,7 @@ class OG:
     # ---- Privacy ----
 
     def enable_encryption(self, password: Optional[str] = None):
-        """Enable data encryption.
-
-        Args:
-            password: Optional encryption password
-        """
+        """Not available: raises ``NotImplementedError`` (see :mod:`og.privacy`)."""
         if self.privacy_controls:
             self.privacy_controls.enable_encryption(password)
 

@@ -60,8 +60,7 @@ web = [
     "plotly>=5.0.0",
 ]
 privacy = [
-    # Privacy and encryption features
-    "cryptography>=41.0.0",
+    # Nothing to install: kept so that `own-ghost[privacy]` still resolves
 ]
 integrations = [
     # Email and Calendar
@@ -87,8 +86,6 @@ all = [
     # Web dashboard
     "flask>=3.0.0",
     "plotly>=5.0.0",
-    # Privacy features
-    "cryptography>=41.0.0",
     # Integrations
     "google-api-python-client>=2.0.0",
     "google-auth-httplib2>=0.1.0",
